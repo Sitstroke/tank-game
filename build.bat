@@ -1,32 +1,15 @@
 @echo off
+setlocal
+cd /d "%~dp0"
 chcp 65001 >nul
-cd /d %~dp0
-title Steel Arena Builder
-
-echo ==========================================
-echo   Steel Arena - Build Frontend
-echo ==========================================
-echo.
-
-:: Check if dependencies installed
-if not exist node_modules\colyseus (
-  echo [*] Installing dependencies...
-  call npm install
-  if errorlevel 1 (
-    echo [FAILED] npm install failed.
-    pause
-    exit /b
-  )
+if not exist "node_modules\.bin\vite.cmd" (
+  call npm.cmd ci --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org/ --replace-registry-host=always
+  if errorlevel 1 goto failure
 )
-
-echo [*] Building frontend with Vite...
-call npm run build
-if errorlevel 1 (
-  echo [FAILED] Build failed. Check Node.js version (v18+).
-  pause
-  exit /b
-)
-
-echo.
-echo [DONE] Build successful! Run start.bat to play.
+call npm.cmd run build
+if errorlevel 1 goto failure
+exit /b 0
+:failure
+echo 构建失败，请查看上面的提示。
 pause
+exit /b 1

@@ -1,25 +1,17 @@
-FROM node:22-alpine
-
-WORKDIR /app
-
-# Copy package files
+FROM node:24-bookworm-slim AS build
+WORKDIR /srv/game
 COPY package*.json ./
-
-# Install dependencies using Taobao registry
-RUN npm ci --registry=https://registry.npmmirror.com/
-
-# Copy project files
+RUN npm ci --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org/ --replace-registry-host=always
 COPY . .
-
-# Build frontend
 RUN npm run build
 
-# Expose the port the app runs on
+FROM node:24-bookworm-slim
+WORKDIR /srv/game
+ENV NODE_ENV=production PORT=3001
+COPY package*.json ./
+RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org/ --replace-registry-host=always && npm cache clean --force
+COPY --from=build /srv/game/dist ./dist
+COPY --from=build /srv/game/dist-server ./dist-server
 EXPOSE 3001
-
-# Set environment variables
-ENV NODE_ENV=production
-ENV PORT=3001
-
-# Start the application using tsx
-CMD ["npx", "tsx", "api/server.ts"]
+USER node
+CMD ["node","dist-server/server.js"]

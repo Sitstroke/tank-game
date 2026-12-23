@@ -1,78 +1,27 @@
-/**
- * This is a API server
- */
-
-import express, {
-  type Request,
-  type Response,
-  type NextFunction,
-} from 'express'
+import express from 'express'
 import cors from 'cors'
-import path from 'path'
+import path from 'node:path'
 import dotenv from 'dotenv'
-import { fileURLToPath } from 'url'
-import authRoutes from './routes/auth.js'
+import { fileURLToPath } from 'node:url'
+import { arenas } from './rooms/ArenaRoom'
+import { VERSION } from '../shared/model'
 
-// for esm mode
-const __filename = fileURLToPath(import.meta.url)
-const __dirname = path.dirname(__filename)
-
-// load env
-dotenv.config()
-
-const app: express.Application = express()
-
+dotenv.config({ path: ['.env.local', '.env'], quiet: true })
+const app = express()
 app.use(cors())
-app.use(express.json({ limit: '10mb' }))
-app.use(express.urlencoded({ extended: true, limit: '10mb' }))
-
-/**
- * API Routes
- */
-app.use('/api/auth', authRoutes)
-
-/**
- * health
- */
-app.use(
-  '/api/health',
-  (req: Request, res: Response, next: NextFunction): void => {
-    res.status(200).json({
+app.get('/api/health', (_req, res) => {
+  const room = [...arenas].find((a) => a.people < 100)
+  res
+    .set('Cache-Control', 'no-store')
+    .json({
       success: true,
-      message: 'ok',
+      version: VERSION,
+      people: room?.people ?? 0,
+      bots: room?.bots ?? 0,
+      map: room?.ground.field.index ?? -1,
     })
-  },
-)
-
-// Serve static frontend files in production
-const distPath = path.join(__dirname, '../dist')
-app.use(express.static(distPath))
-
-app.get('*', (req: Request, res: Response, next: NextFunction) => {
-  if (req.path.startsWith('/api')) {
-    return next()
-  }
-  res.sendFile(path.join(distPath, 'index.html'))
 })
-
-/**
- * error handler middleware
- */
-app.use((error: Error, req: Request, res: Response, next: NextFunction) => {
-  res.status(500).json({
-    success: false,
-    error: 'Server internal error',
-  })
-})
-
-/**
- * 404 handler
- */
-app.use((req: Request, res: Response) => {
-  res.status(404).json({
-    success: false,
-    error: 'API not found',
-  })
-})
-
+const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../dist')
+app.use(express.static(dir))
+app.get('/play', (_req, res) => res.sendFile(path.join(dir, 'index.html')))
 export default app
